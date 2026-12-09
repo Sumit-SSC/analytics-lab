@@ -141,23 +141,38 @@
 			});
 	}
 
+	function withDictConsent(run) {
+		if (window.SiteConsent && typeof window.SiteConsent.requireConsent === 'function') {
+			window.SiteConsent.requireConsent(
+				'media',
+				'Dictionary Lookup',
+				'Calls external Dictionary and Wiktionary APIs to fetch word definitions.',
+				run
+			);
+		} else {
+			run();
+		}
+	}
+
 	if (toggle) {
 		toggle.addEventListener('click', function () {
 			if (flyout && flyout.classList.contains('global-dict-open')) {
 				closeFlyout();
 			} else {
-				openFlyout();
-				if (bodyEl && !bodyEl.textContent.trim()) {
-					bodyEl.innerHTML = '<p class="text-gray-500 dark:text-gray-400">Type a word and press Search or Enter.</p>';
-				}
+				withDictConsent(function () {
+					openFlyout();
+					if (bodyEl && !bodyEl.textContent.trim()) {
+						bodyEl.innerHTML = '<p class="text-gray-500 dark:text-gray-400">Type a word and press Search or Enter.</p>';
+					}
+				});
 			}
 		});
 	}
 	if (closeBtn) closeBtn.addEventListener('click', closeFlyout);
 	if (searchBtn && input) {
-		searchBtn.addEventListener('click', search);
+		searchBtn.addEventListener('click', function () { withDictConsent(search); });
 		input.addEventListener('keydown', function (e) {
-			if (e.key === 'Enter') search();
+			if (e.key === 'Enter') withDictConsent(search);
 		});
 	}
 	if (googleLink) googleLink.style.display = 'none';

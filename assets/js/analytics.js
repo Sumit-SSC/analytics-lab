@@ -201,6 +201,102 @@
     });
   }
 
+  function showFeatureConsentPrompt(category, featureTitle, reason, onAllow, onDeny) {
+    if (typeof document === "undefined" || !document.body) return;
+    if (!isBrowserStorageWorking()) {
+      showBlockedCookiesModal();
+      if (typeof onDeny === "function") onDeny();
+      return;
+    }
+    var cur = readConsent() || { necessary: true, analytics: false, media: false };
+    if (category === "analytics" && hasAnalyticsConsent()) {
+      if (typeof onAllow === "function") onAllow();
+      return;
+    }
+    if (category !== "analytics" && cur.media === true) {
+      if (typeof onAllow === "function") onAllow();
+      return;
+    }
+
+    var existing = document.getElementById("gdpr-feature-prompt");
+    if (existing) existing.remove();
+
+    var promptBox = document.createElement("div");
+    promptBox.id = "gdpr-feature-prompt";
+    promptBox.setAttribute("role", "dialog");
+    promptBox.setAttribute("aria-modal", "true");
+    promptBox.style.cssText = "position:fixed;right:18px;bottom:76px;z-index:2147483644;max-width:360px;width:calc(100% - 36px);background:#0f172a;color:#f8fafc;border:1px solid rgba(56,189,248,0.45);border-radius:14px;padding:15px 16px;box-shadow:0 20px 48px rgba(0,0,0,0.55);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:12.5px;line-height:1.45;";
+
+    var titleText = String(featureTitle || "Optional Feature");
+    var reasonText = String(reason || "This widget uses optional browser storage or third-party media/APIs.");
+
+    var headerDiv = document.createElement("div");
+    headerDiv.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;";
+    var strongEl = document.createElement("strong");
+    strongEl.style.cssText = "font-size:14px;color:#38bdf8;";
+    strongEl.textContent = "Allow " + titleText + "?";
+    var closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.id = "gdpr-feature-close";
+    closeBtn.textContent = "×";
+    closeBtn.style.cssText = "background:transparent;border:none;color:#94a3b8;font-size:18px;cursor:pointer;line-height:1;";
+    headerDiv.appendChild(strongEl);
+    headerDiv.appendChild(closeBtn);
+
+    var pEl = document.createElement("p");
+    pEl.style.cssText = "color:#cbd5e1;margin:0 0 12px 0;";
+    pEl.textContent = reasonText + " Currently disabled under Essential-Only privacy mode.";
+
+    var actionsDiv = document.createElement("div");
+    actionsDiv.style.cssText = "display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;";
+    var denyBtn = document.createElement("button");
+    denyBtn.type = "button";
+    denyBtn.id = "gdpr-feature-deny";
+    denyBtn.textContent = "Keep Blocked";
+    denyBtn.style.cssText = "padding:6px 11px;border-radius:8px;border:1px solid rgba(148,163,184,0.35);background:#1e293b;color:#e2e8f0;cursor:pointer;font-weight:600;font-size:12px;";
+    var allowBtn = document.createElement("button");
+    allowBtn.type = "button";
+    allowBtn.id = "gdpr-feature-allow";
+    allowBtn.textContent = "Allow & Continue";
+    allowBtn.style.cssText = "padding:6px 12px;border-radius:8px;border:none;background:#0284c7;color:#ffffff;cursor:pointer;font-weight:700;font-size:12px;";
+    actionsDiv.appendChild(denyBtn);
+    actionsDiv.appendChild(allowBtn);
+
+    promptBox.appendChild(headerDiv);
+    promptBox.appendChild(pEl);
+    promptBox.appendChild(actionsDiv);
+    document.body.appendChild(promptBox);
+
+    function dismiss(denied) {
+      if (promptBox && promptBox.parentNode) promptBox.parentNode.removeChild(promptBox);
+      if (denied && typeof onDeny === "function") onDeny();
+    }
+
+    closeBtn.addEventListener("click", function () { dismiss(true); });
+    denyBtn.addEventListener("click", function () { dismiss(true); });
+    allowBtn.addEventListener("click", function () {
+      var latest = readConsent() || { necessary: true, analytics: false, media: false };
+      var nextState = {
+        analytics: category === "analytics" ? true : !!latest.analytics,
+        media: category === "analytics" ? !!latest.media : true
+      };
+      if (window.SiteConsent && typeof window.SiteConsent.set === "function") {
+        window.SiteConsent.set(nextState);
+      } else {
+        saveConsent(nextState);
+      }
+      var b = document.getElementById("gdpr-consent-banner");
+      var pill = document.getElementById("gdpr-consent-pill");
+      if (b) b.style.display = "none";
+      if (pill) pill.style.display = "inline-block";
+      try {
+        window.dispatchEvent(new CustomEvent("gj:consent-changed", { detail: nextState }));
+      } catch (e) {}
+      dismiss(false);
+      if (typeof onAllow === "function") onAllow();
+    });
+  }
+
   window.SiteConsent = {
     get: readConsent,
     hasAnalytics: hasAnalyticsConsent,
@@ -217,7 +313,8 @@
       if (p) p.style.display = "none";
     },
     showBlockedHelp: showBlockedCookiesModal,
-    isStorageAvailable: isBrowserStorageWorking
+    isStorageAvailable: isBrowserStorageWorking,
+    requireConsent: showFeatureConsentPrompt
   };
 
   if (typeof document !== "undefined") {
