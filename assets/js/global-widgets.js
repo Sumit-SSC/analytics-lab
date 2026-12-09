@@ -660,17 +660,37 @@
 		}
 	}
 
+	function withWidgetMediaConsent(run) {
+		if (typeof window !== 'undefined' && window.SiteConsent && typeof window.SiteConsent.requireConsent === 'function') {
+			window.SiteConsent.requireConsent(
+				'media',
+				'YouTube & Media Player',
+				'Loads third-party YouTube/Spotify/JioSaavn players and stores your playback queue locally.',
+				run
+			);
+			return;
+		}
+		run();
+	}
+
 	if (panel) {
 		try {
 			if (hasMediaStorageConsent() && localStorage.getItem(PANEL_OPEN_KEY) === '1') panel.classList.add('global-yt-panel-open');
 		} catch (e) {}
 		if (panelToggle) {
 			panelToggle.addEventListener('click', function () {
-				var open = panel.classList.toggle('global-yt-panel-open');
-				setPanelOpen(open);
-				if (open && getMusicSource() !== 'saavn' && !panelFrame.src && DEFAULT_EMBED_ID) {
-					panelFrame.src = embedVideoUrl(DEFAULT_EMBED_ID);
+				if (panel.classList.contains('global-yt-panel-open')) {
+					panel.classList.remove('global-yt-panel-open');
+					setPanelOpen(false);
+					return;
 				}
+				withWidgetMediaConsent(function () {
+					var open = panel.classList.toggle('global-yt-panel-open');
+					setPanelOpen(open);
+					if (open && getMusicSource() !== 'saavn' && !panelFrame.src && DEFAULT_EMBED_ID) {
+						panelFrame.src = embedVideoUrl(DEFAULT_EMBED_ID);
+					}
+				});
 			});
 		}
 		if (panelClose) {
@@ -681,10 +701,16 @@
 		}
 		if (panelSearch && panelInput) {
 			panelSearch.addEventListener('click', function () {
-				openSearch(panelInput.value.trim());
+				withWidgetMediaConsent(function () {
+					openSearch(panelInput.value.trim());
+				});
 			});
 			panelInput.addEventListener('keydown', function (e) {
-				if (e.key === 'Enter') openSearch(panelInput.value.trim());
+				if (e.key === 'Enter') {
+					withWidgetMediaConsent(function () {
+						openSearch(panelInput.value.trim());
+					});
+				}
 			});
 		}
 		var pipedToggle = document.getElementById('global-yt-panel-piped');

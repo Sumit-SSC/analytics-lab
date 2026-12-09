@@ -979,8 +979,24 @@
 		}
 	}
 
-	// Save application statuses
-	function saveApplications() {
+	// Save application statuses (guarded by storage availability + media consent when interactive)
+	function saveApplications(interactive) {
+		if (interactive && window.SiteConsent && typeof window.SiteConsent.requireConsent === 'function' && !window.SiteConsent.hasMedia()) {
+			window.SiteConsent.requireConsent(
+				'media',
+				'Jobs Application Tracker',
+				'Saves your job application statuses and pipeline notes in browser storage.',
+				function () {
+					try {
+						localStorage.setItem(STORAGE_APPLICATIONS, JSON.stringify(applications));
+					} catch (e) {}
+				}
+			);
+			return;
+		}
+		if (window.SiteConsent && typeof window.SiteConsent.hasMedia === 'function' && !window.SiteConsent.hasMedia()) {
+			return;
+		}
 		try {
 			localStorage.setItem(STORAGE_APPLICATIONS, JSON.stringify(applications));
 		} catch (e) {
@@ -1143,7 +1159,23 @@
 			return [];
 		}
 	}
-	function setSavedPresets(presets) {
+	function setSavedPresets(presets, interactive) {
+		if (interactive && window.SiteConsent && typeof window.SiteConsent.requireConsent === 'function' && !window.SiteConsent.hasMedia()) {
+			window.SiteConsent.requireConsent(
+				'media',
+				'Job Filter Presets',
+				'Stores your saved job filter presets in browser storage.',
+				function () {
+					try {
+						localStorage.setItem(JOB_FILTER_PRESETS_KEY, JSON.stringify(presets || []));
+					} catch (e) {}
+				}
+			);
+			return;
+		}
+		if (window.SiteConsent && typeof window.SiteConsent.hasMedia === 'function' && !window.SiteConsent.hasMedia()) {
+			return;
+		}
 		try {
 			localStorage.setItem(JOB_FILTER_PRESETS_KEY, JSON.stringify(presets || []));
 		} catch (e) {}
@@ -3943,7 +3975,7 @@
 			var jobId = select.getAttribute('data-job-id');
 			var newStatus = select.value;
 			applications[jobId] = newStatus;
-			saveApplications();
+			saveApplications(true);
 			applyFilters(); // Re-render to update stats
 		};
 		jobListEl.onclick = function (event) {

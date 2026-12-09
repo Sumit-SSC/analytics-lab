@@ -49,47 +49,100 @@
 		loadScript('assistant.js', callback || function () {});
 	}
 
-	// Dict: load on first click, then open
-	var dictToggle = document.getElementById('global-dict-toggle');
-	if (dictToggle) {
-		dictToggle.addEventListener('click', function () { loadDict(); }, { once: true });
+	function withMediaConsent(title, reason, run) {
+		if (window.SiteConsent && typeof window.SiteConsent.requireConsent === 'function') {
+			window.SiteConsent.requireConsent('media', title, reason, run);
+		} else {
+			run();
+		}
 	}
 
-	// Resources: load on first click, then open
+	var dictDone = false;
+	var dictToggle = document.getElementById('global-dict-toggle');
+	if (dictToggle) {
+		dictToggle.addEventListener('click', function (e) {
+			if (dictDone) return;
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			withMediaConsent(
+				'Dictionary Lookup',
+				'Calls external Dictionary and Wiktionary APIs to look up word definitions.',
+				function () {
+					dictDone = true;
+					loadDict();
+				}
+			);
+		});
+	}
+
+	var resDone = false;
 	var resToggle = document.getElementById('global-resources-toggle');
 	if (resToggle) {
-		resToggle.addEventListener('click', function () { loadResources(); }, { once: true });
+		resToggle.addEventListener('click', function (e) {
+			if (resDone) return;
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			resDone = true;
+			loadResources();
+		});
 	}
 
 	var musicBar = document.getElementById('global-music-bar');
 	var ytPanelToggle = document.getElementById('global-yt-panel-toggle');
 	var widgetLoaded = false;
 
-	function attachWidgetLoader() {
-		if (widgetLoaded) return;
-		widgetLoaded = true;
-		loadGlobalWidgets();
+	function attachWidgetLoader(afterLoad) {
+		if (widgetLoaded) {
+			if (afterLoad) afterLoad();
+			return;
+		}
+		withMediaConsent(
+			'YouTube & Media Player',
+			'Loads third-party YouTube/Spotify/JioSaavn embeds and saves playback state locally.',
+			function () {
+				widgetLoaded = true;
+				loadGlobalWidgets(afterLoad);
+			}
+		);
 	}
 
 	if (musicBar) {
-		musicBar.addEventListener('click', attachWidgetLoader, { once: true });
-		musicBar.addEventListener('focusin', attachWidgetLoader, { once: true });
+		musicBar.addEventListener('click', function (e) {
+			if (widgetLoaded) return;
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			attachWidgetLoader();
+		});
 	}
 	if (ytPanelToggle) {
-		ytPanelToggle.addEventListener('click', function () {
-			loadGlobalWidgets(function () {
+		ytPanelToggle.addEventListener('click', function (e) {
+			if (widgetLoaded) return;
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			attachWidgetLoader(function () {
 				setTimeout(function () { ytPanelToggle.click(); }, 50);
 			});
-		}, { once: true });
+		});
 	}
 
-	// Assistant: lazy-load on first open
+	// Assistant: lazy-load on first open with contextual consent check
+	var assistantDone = false;
 	var assistantBtn = document.getElementById('assistant-btn');
 	if (assistantBtn) {
-		assistantBtn.addEventListener('click', function () {
-			loadAssistant(function () {
-				setTimeout(function () { assistantBtn.click(); }, 50);
-			});
-		}, { once: true });
+		assistantBtn.addEventListener('click', function (e) {
+			if (assistantDone) return;
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			withMediaConsent(
+				'Learning Chatbot',
+				'Saves chat history in browser storage and can use Wikipedia or optional AI models (~80MB).',
+				function () {
+					assistantDone = true;
+					loadAssistant(function () {
+						setTimeout(function () { assistantBtn.click(); }, 50);
+					});
+				}
+			);
+		});
 	}
 })();

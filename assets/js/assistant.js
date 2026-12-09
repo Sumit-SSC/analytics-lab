@@ -44,6 +44,9 @@
 	setModeStatus();
 
 	function persist() {
+		if (typeof window !== 'undefined' && window.SiteConsent && typeof window.SiteConsent.hasMedia === 'function' && !window.SiteConsent.hasMedia()) {
+			return;
+		}
 		try {
 			localStorage.setItem(STORAGE_KEY, JSON.stringify(history.slice(-50)));
 		} catch (e) {}
@@ -291,11 +294,24 @@
 		if (btn && typeof btn.focus === 'function') btn.focus();
 	}
 
-	window.openAssistantPanel = openPanel;
+	function openPanelWithConsent() {
+		if (typeof window !== 'undefined' && window.SiteConsent && typeof window.SiteConsent.requireConsent === 'function') {
+			window.SiteConsent.requireConsent(
+				'media',
+				'Learning Chatbot',
+				'Saves chat history in browser storage and can use Wikipedia or optional AI models (~80MB).',
+				openPanel
+			);
+			return;
+		}
+		openPanel();
+	}
+
+	window.openAssistantPanel = openPanelWithConsent;
 	window.closeAssistantPanel = closePanel;
 
 	panel.setAttribute('aria-hidden', 'true');
-	btn.addEventListener('click', openPanel);
+	btn.addEventListener('click', openPanelWithConsent);
 	if (closeBtn) closeBtn.addEventListener('click', closePanel);
 	if (overlay) overlay.addEventListener('click', closePanel);
 	document.addEventListener('keydown', function (e) {

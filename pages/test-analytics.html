@@ -574,5 +574,17 @@
         testCfHealth();
         testGoHealth();
     </script>
+    <script src="../assets/js/analytics.js" defer></script>
+    <script>
+        window.addEventListener('DOMContentLoaded', function () {
+            if (typeof initAnalyticsTracking === 'function') {
+                initAnalyticsTracking({
+                    site: 'analytics-lab',
+                    baseEvent: 'test_analytics',
+                    endpoint: 'https://events.colab.indevs.in/api/events'
+                });
+            }
+        });
+    </script>
 </body>
 </html>
