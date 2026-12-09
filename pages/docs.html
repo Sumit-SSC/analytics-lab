@@ -184,6 +184,50 @@
 			<p class="text-sm text-gray-600 dark:text-gray-400 mt-3">Analytics debug: <code class="bg-gray-200 dark:bg-gray-700 px-1 rounded">?analytics_debug=1</code> or <code class="bg-gray-200 dark:bg-gray-700 px-1 rounded">localStorage.setItem('analytics_debug','1')</code> and DevTools Console.</p>
 		</section>
 
+		<section class="mb-10" id="sitemap-analytics">
+			<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+				<div>
+					<h2 class="text-xl font-semibold text-gray-800 dark:text-gray-100">Sitemap &amp; Visitor Analytics Dashboard</h2>
+					<p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Consent-gated view of where tracking consent originated and which pages are visited most often.</p>
+				</div>
+				<div class="flex flex-wrap gap-2">
+					<button type="button" id="sitemap-manage-consent" class="px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-xs font-semibold text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">🔒 Manage Cookie Consent</button>
+					<a href="https://events.colab.indevs.in/dashboard?site=all" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-semibold hover:opacity-90">Open Live Cloudflare D1 Dashboard ↗</a>
+				</div>
+			</div>
+
+			<div class="grid md:grid-cols-2 gap-4 mb-4">
+				<div class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
+					<h3 class="text-sm font-semibold text-gray-800 dark:text-gray-100 mb-2">Consent Origin &amp; Privacy State</h3>
+					<div id="sitemap-consent-summary" class="text-xs text-gray-600 dark:text-gray-300 space-y-1.5">
+						<p>Checking consent preferences…</p>
+					</div>
+				</div>
+				<div class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
+					<h3 class="text-sm font-semibold text-gray-800 dark:text-gray-100 mb-2">Traffic Referrers &amp; Entry Sources</h3>
+					<div id="sitemap-referrers-list" class="text-xs text-gray-600 dark:text-gray-300 space-y-1.5">
+						<p class="text-gray-500 dark:text-gray-400">Waiting for analytics consent…</p>
+					</div>
+				</div>
+			</div>
+
+			<div class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4 mb-4">
+				<div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+					<h3 class="text-sm font-semibold text-gray-800 dark:text-gray-100">Most Visited Pages (This Browser Session History)</h3>
+					<span id="sitemap-total-visits" class="text-xs font-medium px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300">0 tracked visits</span>
+				</div>
+				<div id="sitemap-top-pages" class="space-y-2.5 text-xs">
+					<p class="text-gray-500 dark:text-gray-400">Waiting for analytics consent before recording or displaying visit metrics.</p>
+				</div>
+			</div>
+
+			<div class="flex flex-wrap gap-2 text-xs">
+				<a href="https://events.colab.indevs.in/dashboard?site=analytics-lab" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded border border-gray-300 dark:border-gray-600 hover:text-primary">Playground Events ↗</a>
+				<a href="https://events.colab.indevs.in/dashboard?site=portfolio" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded border border-gray-300 dark:border-gray-600 hover:text-primary">Portfolio Events ↗</a>
+				<a href="https://events.colab.indevs.in/dashboard?site=railway-ui" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded border border-gray-300 dark:border-gray-600 hover:text-primary">Jobs Engine Events ↗</a>
+			</div>
+		</section>
+
 		<section class="mb-10">
 			<h2 class="text-xl font-semibold text-gray-800 dark:text-gray-100 mb-4">Analytics (events)</h2>
 			<p class="text-sm text-gray-600 dark:text-gray-400 mb-2">Visit and unload events are sent from all main pages to the configured ingest URL. Dashboard is served by the same Cloudflare Worker (Basic auth protected).</p>
@@ -284,6 +328,118 @@
 	<script src="../assets/js/color-theme.js" defer></script>
 	<script src="../assets/js/theme.js" defer></script>
 	<script src="../assets/js/analytics.js" defer></script>
+	<script>
+		(function () {
+			function fmtDur(ms) {
+				var n = Math.round(Number(ms || 0) / 1000);
+				if (!n) return '—';
+				if (n < 60) return n + 's';
+				var m = Math.floor(n / 60);
+				var s = n % 60;
+				return m + 'm ' + s + 's';
+			}
+
+			function escHtml(s) {
+				return String(s || '')
+					.replace(/&/g, '&amp;')
+					.replace(/</g, '&lt;')
+					.replace(/>/g, '&gt;')
+					.replace(/"/g, '&quot;');
+			}
+
+			function renderSitemapAnalytics() {
+				var consentEl = document.getElementById('sitemap-consent-summary');
+				var pagesEl = document.getElementById('sitemap-top-pages');
+				var refsEl = document.getElementById('sitemap-referrers-list');
+				var totalEl = document.getElementById('sitemap-total-visits');
+				if (!consentEl || !pagesEl || !refsEl) return;
+
+				var sc = window.SiteConsent;
+				var state = sc && sc.get ? sc.get() : null;
+				var data = sc && sc.getVisitAnalytics ? sc.getVisitAnalytics() : { consented: false, pages: {}, referrers: {} };
+
+				if (!data.consented) {
+					consentEl.innerHTML =
+						'<p class="text-amber-700 dark:text-amber-300 font-medium">Analytics tracking is currently disabled (No opt-in consent yet).</p>' +
+						'<p class="text-gray-500 dark:text-gray-400">No session IDs, consent origin logs, or page visit stats are collected until you explicitly opt in.</p>';
+					pagesEl.innerHTML =
+						'<p class="text-gray-500 dark:text-gray-400">Enable <strong>Analytics &amp; Telemetry</strong> via <em>Manage Cookie Consent</em> above to record &amp; view most-visited page trends here.</p>';
+					refsEl.innerHTML = '<p class="text-gray-500 dark:text-gray-400">Disabled until analytics consent is granted.</p>';
+					if (totalEl) totalEl.textContent = '0 tracked visits';
+					return;
+				}
+
+				var cMeta = data.consent || {};
+				consentEl.innerHTML =
+					'<div><strong>Status:</strong> <span class="text-emerald-600 dark:text-emerald-400 font-semibold">Analytics Consented</span>' +
+					(state && state.media ? ' · Media Storage Enabled' : ' · Media Storage Off') + '</div>' +
+					'<div><strong>Consent Origin Host:</strong> <code class="bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 rounded">' + escHtml(cMeta.origin || window.location.origin) + '</code></div>' +
+					'<div><strong>Origin Page Path:</strong> <code class="bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 rounded">' + escHtml(cMeta.path || '/') + '</code></div>' +
+					'<div><strong>Consent UI Source:</strong> ' + escHtml(cMeta.source || 'site_consent') +
+					(cMeta.ts ? ' · ' + escHtml(new Date(cMeta.ts).toLocaleString()) : '') + '</div>';
+
+				var pagesArr = Object.keys(data.pages || {}).map(function (k) { return data.pages[k]; });
+				pagesArr.sort(function (a, b) { return (b.visits || 0) - (a.visits || 0); });
+				if (totalEl) totalEl.textContent = (data.totalVisits || 0) + ' tracked visits';
+
+				if (!pagesArr.length) {
+					pagesEl.innerHTML = '<p class="text-gray-500 dark:text-gray-400">Visit recorded! Browse a few pages and revisit here to see rankings.</p>';
+				} else {
+					var maxV = Math.max.apply(null, pagesArr.map(function (p) { return p.visits || 1; }).concat([1]));
+					pagesEl.innerHTML = pagesArr.slice(0, 12).map(function (p) {
+						var v = p.visits || 0;
+						var avg = v > 0 ? fmtDur((p.totalDurationMs || 0) / v) : '—';
+						var pct = Math.round((v / maxV) * 100);
+						return (
+							'<div>' +
+								'<div class="flex justify-between gap-2 mb-1">' +
+									'<span class="truncate font-medium text-gray-800 dark:text-gray-200" title="' + escHtml(p.path) + '">' + escHtml(p.title || p.path) + ' <span class="text-gray-400 font-normal">(' + escHtml(p.path) + ')</span></span>' +
+									'<span class="text-gray-500 dark:text-gray-400 shrink-0">' + v + ' visits · avg ' + avg + '</span>' +
+								'</div>' +
+								'<div class="h-2 rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden">' +
+									'<div class="h-full rounded-full bg-primary" style="width:' + pct + '%"></div>' +
+								'</div>' +
+							'</div>'
+						);
+					}).join('');
+				}
+
+				var refPairs = Object.keys(data.referrers || {}).map(function (k) {
+					return { host: k, count: data.referrers[k] || 0 };
+				}).sort(function (a, b) { return b.count - a.count; });
+
+				if (!refPairs.length) {
+					refsEl.innerHTML = '<p class="text-gray-500 dark:text-gray-400">No referrer entries yet.</p>';
+				} else {
+					refsEl.innerHTML = refPairs.slice(0, 8).map(function (r) {
+						return '<div class="flex justify-between"><span>' + escHtml(r.host) + '</span><span class="font-semibold">' + r.count + '</span></div>';
+					}).join('');
+				}
+			}
+
+			window.addEventListener('DOMContentLoaded', function () {
+				if (typeof window.initAnalyticsTracking === 'function') {
+					window.initAnalyticsTracking({
+						site: 'analytics-lab',
+						baseEvent: 'docs',
+						endpoint: 'https://events.colab.indevs.in/api/events'
+					});
+				}
+				var btn = document.getElementById('sitemap-manage-consent');
+				if (btn) {
+					btn.addEventListener('click', function () {
+						if (window.SiteConsent && window.SiteConsent.open) {
+							window.SiteConsent.open();
+						}
+					});
+				}
+				renderSitemapAnalytics();
+				window.addEventListener('gj:consent-changed', function () {
+					setTimeout(renderSitemapAnalytics, 50);
+				});
+			});
+		})();
+	</script>
 	<script src="../assets/js/lazy-panels.js" defer></script>
 	<script src="../assets/js/global-widgets.js" defer></script>
 	<script src="../assets/js/assistant.js" defer></script>

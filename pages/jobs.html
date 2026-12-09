@@ -12,10 +12,7 @@
 	<meta property="og:description"
 		content="Track and match data science jobs from RemoteOK, Stack Overflow, GitHub, and more." />
 	<script src="../assets/js/tailwind-loader.js" defer></script>
-	<!-- No Google Fonts: system font stack only (no external trackers) -->
-	<link rel="preconnect" href="https://remoteok.com">
-	<link rel="preconnect" href="https://api.rss2json.com">
-	<link rel="preconnect" href="https://jobs.github.com">
+	<!-- No Google Fonts or eager third-party preconnects (loaded only on explicit user action / consent) -->
 	<link rel="stylesheet" href="../assets/css/main.css">
 	<script src="../assets/js/nav-data.js" defer></script>
 	<script src="../assets/js/nav-inject.js" defer></script>
@@ -1684,9 +1681,7 @@
 		})();
 	</script>
 	<script src="../assets/js/lazy-panels.js" defer></script>
-	<script src="../assets/js/global-widgets.js" defer></script>
 	<script src="../assets/js/sidebar.js" defer></script>
-	<script src="../assets/js/assistant.js" defer></script>
 	<script src="../assets/js/jobs.js" defer></script>
 	<script src="../assets/js/register-sw.js" defer></script>
 </body>

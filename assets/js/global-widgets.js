@@ -40,12 +40,18 @@
 		{ name: 'KEXP (Seattle)', url: 'https://kexp-mp3-128.streamguys1.com/kexp128.mp3', type: 'stream' }
 	];
 
+	function hasMediaStorageConsent() {
+		return typeof window !== 'undefined' && window.SiteConsent && typeof window.SiteConsent.hasMedia === 'function' ? window.SiteConsent.hasMedia() : false;
+	}
+
 	// Spotify state
 	var SPOTIFY_STATE_KEY = 'standalone_spotify_state';
 	function getSpotifyState() {
+		if (!hasMediaStorageConsent()) return null;
 		try { var s = localStorage.getItem(SPOTIFY_STATE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; }
 	}
 	function setSpotifyState(kind, id) {
+		if (!hasMediaStorageConsent()) return;
 		try { localStorage.setItem(SPOTIFY_STATE_KEY, JSON.stringify({ kind: kind, id: id })); } catch (e) {}
 	}
 
@@ -59,39 +65,49 @@
 	};
 
 	function getQueue() {
+		if (!hasMediaStorageConsent()) return [];
 		try {
 			var q = localStorage.getItem(QUEUE_KEY);
 			return q ? JSON.parse(q) : [];
 		} catch (e) { return []; }
 	}
 	function setQueue(q) {
+		if (!hasMediaStorageConsent()) return;
 		try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch (e) {}
 	}
 	function getCurrent() {
+		if (!hasMediaStorageConsent()) return '';
 		try { return localStorage.getItem(CURRENT_KEY) || ''; } catch (e) { return ''; }
 	}
 	function setCurrent(id) {
+		if (!hasMediaStorageConsent()) return;
 		try { localStorage.setItem(CURRENT_KEY, id || ''); } catch (e) {}
 	}
 	function getMusicSource() {
+		if (!hasMediaStorageConsent()) return 'yt';
 		try { return localStorage.getItem(MUSIC_SOURCE_KEY) || 'yt'; } catch (e) { return 'yt'; }
 	}
 	function setMusicSource(src) {
+		if (!hasMediaStorageConsent()) return;
 		try { localStorage.setItem(MUSIC_SOURCE_KEY, src || 'yt'); } catch (e) {}
 	}
 	function getSaavnQueue() {
+		if (!hasMediaStorageConsent()) return [];
 		try {
 			var q = localStorage.getItem(SAAVN_QUEUE_KEY);
 			return q ? JSON.parse(q) : [];
 		} catch (e) { return []; }
 	}
 	function setSaavnQueue(q) {
+		if (!hasMediaStorageConsent()) return;
 		try { localStorage.setItem(SAAVN_QUEUE_KEY, JSON.stringify(q || [])); } catch (e) {}
 	}
 	function getSaavnIndex() {
+		if (!hasMediaStorageConsent()) return 0;
 		try { return parseInt(localStorage.getItem(SAAVN_INDEX_KEY), 10) || 0; } catch (e) { return 0; }
 	}
 	function setSaavnIndex(i) {
+		if (!hasMediaStorageConsent()) return;
 		try { localStorage.setItem(SAAVN_INDEX_KEY, String(i)); } catch (e) {}
 	}
 
@@ -559,15 +575,18 @@
 	var DEFAULT_EMBED_ID = DEFAULT_QUEUE[0] ? DEFAULT_QUEUE[0].id : '';
 
 	function setPanelOpen(open) {
+		if (!hasMediaStorageConsent()) return;
 		try { localStorage.setItem(PANEL_OPEN_KEY, open ? '1' : '0'); } catch (e) {}
 		if (panel) panel.classList.toggle('global-yt-panel-open', !!open);
 	}
 
 	var PIPED_PANEL_KEY = 'standalone_yt_panel_piped';
 	function getPiped() {
+		if (!hasMediaStorageConsent()) return false;
 		try { return localStorage.getItem(PIPED_PANEL_KEY) === '1'; } catch (e) { return false; }
 	}
 	function setPiped(on) {
+		if (!hasMediaStorageConsent()) return;
 		try { localStorage.setItem(PIPED_PANEL_KEY, on ? '1' : '0'); } catch (e) {}
 	}
 
@@ -643,7 +662,7 @@
 
 	if (panel) {
 		try {
-			if (localStorage.getItem(PANEL_OPEN_KEY) === '1') panel.classList.add('global-yt-panel-open');
+			if (hasMediaStorageConsent() && localStorage.getItem(PANEL_OPEN_KEY) === '1') panel.classList.add('global-yt-panel-open');
 		} catch (e) {}
 		if (panelToggle) {
 			panelToggle.addEventListener('click', function () {
