@@ -14,17 +14,7 @@
 		window.OMDB_PROXY_URL = 'https://playground-serveless.vercel.app';
 	</script>
 	<script src="./assets/js/tailwind-loader.js" defer></script>
-	<!-- No Google Fonts: use system font stack to avoid external trackers. See main.css body font-family. -->
-	<link rel="preconnect" href="https://api.quotable.io">
-	<link rel="preconnect" href="https://animechan.xyz">
-	<link rel="preconnect" href="https://api.open-meteo.com">
-	<link rel="preconnect" href="https://air-quality.api.open-meteo.com">
-	<link rel="preconnect" href="https://picsum.photos">
-	<link rel="preconnect" href="https://api.dictionaryapi.dev">
-	<link rel="preconnect" href="https://api.duckduckgo.com">
-	<link rel="preconnect" href="https://api.github.com">
-	<link rel="preconnect" href="https://en.wikipedia.org">
-	<link rel="preconnect" href="https://api.stackexchange.com">
+	<!-- No Google Fonts or eager preconnects: load external resources only on explicit user action / consent -->
 	<link rel="stylesheet" href="./assets/css/main.css">
 	<script src="./assets/js/nav-data.js" defer></script>
 	<script src="./assets/js/nav-inject.js" defer></script>
@@ -531,8 +521,6 @@
 	<script src="./assets/js/theme.js" defer></script>
 	<script src="./assets/js/analytics.js" defer></script>
 	<script src="./assets/js/lazy-panels.js" defer></script>
-	<script src="./assets/js/global-widgets.js" defer></script>
-	<script src="./assets/js/assistant.js" defer></script>
 	<script src="./assets/js/homepage.js" defer></script>
 	<script src="./assets/js/register-sw.js" defer></script>
 </body>

@@ -1,6 +1,6 @@
 /**
- * Load Tailwind: try CDN first, fallback to local for offline / CDN failure.
- * Must run in <head> so config applies before Tailwind processes the page.
+ * Load local Tailwind bundle first so zero third-party CDN requests fire on initial load;
+ * fall back to CDN only if the local asset is missing.
  */
 (function () {
 	function applyConfig() {
@@ -18,15 +18,26 @@
 			};
 		}
 	}
-	function loadLocal() {
+	function getLocalTailwindSrc() {
+		try {
+			var cur = document.currentScript || document.querySelector('script[src*="tailwind-loader.js"]');
+			if (cur && cur.src) {
+				return cur.src.replace(/\/assets\/js\/tailwind-loader\.js(\?.*)?$/, '/assets/vendor/tailwind.min.js');
+			}
+		} catch (e) {}
+		return (typeof location !== 'undefined' && location.pathname.indexOf('/pages/') !== -1)
+			? '../assets/vendor/tailwind.min.js'
+			: './assets/vendor/tailwind.min.js';
+	}
+	function loadCdnFallback() {
 		var t = document.createElement('script');
-		t.src = './assets/vendor/tailwind.min.js';
+		t.src = 'https://cdn.tailwindcss.com';
 		t.onload = applyConfig;
 		document.head.appendChild(t);
 	}
 	var s = document.createElement('script');
-	s.src = 'https://cdn.tailwindcss.com';
+	s.src = getLocalTailwindSrc();
 	s.onload = applyConfig;
-	s.onerror = loadLocal;
+	s.onerror = loadCdnFallback;
 	document.head.appendChild(s);
 })();
