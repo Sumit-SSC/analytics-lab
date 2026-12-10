@@ -114,6 +114,7 @@
   function ensureConsentUI() {
     if (typeof document === "undefined" || !document.body) return;
     if (typeof window !== "undefined" && window.SiteConsent && window.SiteConsent.__isCookieConsentManager) return;
+    if (document.querySelector('script[src*="consent.js"]')) return;
     if (!isBrowserStorageWorking()) {
       showBlockedCookiesModal();
       return;

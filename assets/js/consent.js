@@ -39,12 +39,12 @@
         var dir = src.replace(/\/[^/]*$/, "/");
         if (dir.indexOf("/assets/js/") !== -1) {
           var vDir = dir.replace(/\/assets\/js\/$/, "/assets/vendor/cookieconsent/");
-          fallback.css = vDir + "cookieconsent.css";
-          fallback.js = vDir + "cookieconsent.umd.js";
+          fallback.css = vDir + "cookieconsent.css?v=20261210-cc2";
+          fallback.js = vDir + "cookieconsent.umd.js?v=20261210-cc2";
         } else {
           // Go engine / Vercel hub root-level /consent.js + /vendor/cookieconsent/
-          fallback.css = dir + "vendor/cookieconsent/cookieconsent.css";
-          fallback.js = dir + "vendor/cookieconsent/cookieconsent.umd.js";
+          fallback.css = dir + "vendor/cookieconsent/cookieconsent.css?v=20261210-cc2";
+          fallback.js = dir + "vendor/cookieconsent/cookieconsent.umd.js?v=20261210-cc2";
         }
       }
     } catch (e) {}
@@ -835,7 +835,7 @@
       var s = document.createElement("script");
       s.id = "cc-vendor-umd";
       s.src = baseMeta.js;
-      s.defer = true;
+      s.async = false;
       s.onload = initVanillaCookieConsent;
       s.onerror = function () {
         if (s.getAttribute("data-fallback")) return;
