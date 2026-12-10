@@ -16,6 +16,7 @@
   var VISIT_KEY = "gj_visit_analytics_v1";
   var SESSION_KEY = "analytics_lab_session_id";
   var DEFAULT_ENDPOINT = "https://events.colab.indevs.in/api/events";
+  var KOYEB_DB_CONSENT_ENDPOINT = "https://typical-diana-mitsu96-df9a3fcc.koyeb.app/api/consent";
 
   var baseMeta = resolveBaseAssetPaths();
 
@@ -286,6 +287,8 @@
             acceptType: prefs.acceptType || "custom",
             acceptedCategories: prefs.acceptedCategories.slice(),
             rejectedCategories: (prefs.rejectedCategories || []).slice(),
+            acceptedServices: prefs.acceptedServices || {},
+            rejectedServices: prefs.rejectedServices || {},
             source: "vanilla-cookieconsent",
             version: 2,
             ts: (safeLsGet(CONSENT_KEY) && JSON.parse(safeLsGet(CONSENT_KEY)).ts) || new Date().toISOString()
@@ -325,7 +328,18 @@
     return h || "site";
   }
 
-  function recordConsentAudit(action, acceptedCats, rejectedCats) {
+  function getDbConsentEndpoint() {
+    if (typeof window !== "undefined" && window.__CONSENT_CONFIG__ && window.__CONSENT_CONFIG__.dbEndpoint) {
+      return window.__CONSENT_CONFIG__.dbEndpoint;
+    }
+    var h = (typeof window !== "undefined" && window.location && window.location.hostname) || "";
+    if (h.indexOf("koyeb.app") !== -1 || h === "localhost" || h === "127.0.0.1") {
+      return (window.location.origin || "") + "/api/consent";
+    }
+    return KOYEB_DB_CONSENT_ENDPOINT;
+  }
+
+  function recordConsentAudit(action, acceptedCats, rejectedCats, acceptedServices) {
     var dev = detectDeviceInfo();
     var origin = (typeof window !== "undefined" && window.location && window.location.origin) || null;
     var host = (typeof window !== "undefined" && window.location && window.location.hostname) || null;
@@ -337,9 +351,11 @@
       action: action,
       acceptedCategories: acceptedCats.slice(),
       rejectedCategories: rejectedCats.slice(),
+      acceptedServices: acceptedServices || {},
       origin: origin,
       host: host,
       path: pathname,
+      browser: dev.primaryTitle || dev.label,
       device: dev.id,
       source: "vanilla-cookieconsent"
     };
@@ -355,11 +371,48 @@
 
     // Respect opt-out: if analytics is rejected, strip all PII/session/device fields and only emit anonymous accept/reject breakdown.
     var analyticsAccepted = acceptedCats.indexOf("analytics") !== -1;
+    var mediaAccepted = acceptedCats.indexOf("functionality") !== -1;
     var hostLower = (host || "").toLowerCase();
-    if (hostLower === "localhost" || hostLower === "127.0.0.1" || hostLower === "0.0.0.0") {
+    var isLocal = hostLower === "localhost" || hostLower === "127.0.0.1" || hostLower === "0.0.0.0";
+
+    // 1. Persist anonymous decision + browser/origin breakdown in Go Engine DB (/api/consent)
+    try {
+      var dbUrl = getDbConsentEndpoint();
+      if (dbUrl && (!isLocal || dbUrl.indexOf("127.0.0.1") !== -1 || dbUrl.indexOf("localhost") !== -1)) {
+        var dbBody = JSON.stringify({
+          site: detectSiteId(),
+          origin: origin || "",
+          host: host || "",
+          path: pathname,
+          browser: dev.primaryTitle || dev.label || "",
+          device: dev.id || "",
+          action: action,
+          accepted_categories: acceptedCats.slice(),
+          rejected_categories: rejectedCats.slice(),
+          accepted_services: acceptedServices || {},
+          analytics_enabled: analyticsAccepted,
+          media_enabled: mediaAccepted,
+          source: "vanilla-cookieconsent"
+        });
+        if (typeof navigator !== "undefined" && navigator.sendBeacon) {
+          navigator.sendBeacon(dbUrl, new Blob([dbBody], { type: "application/json" }));
+        } else if (typeof fetch === "function") {
+          fetch(dbUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: dbBody,
+            keepalive: true,
+            credentials: "omit"
+          }).catch(function () {});
+        }
+      }
+    } catch (e) {}
+
+    if (isLocal) {
       return entry;
     }
 
+    // 2. Also emit to Cloudflare Analytics Worker (/api/events)
     var proofPayload = {
       site: detectSiteId(),
       event: "consent_decision",
@@ -375,12 +428,14 @@
       consent: {
         action: action,
         analytics: analyticsAccepted,
-        media: acceptedCats.indexOf("functionality") !== -1,
+        media: mediaAccepted,
         acceptedCategories: acceptedCats.slice(),
         rejectedCategories: rejectedCats.slice(),
+        acceptedServices: acceptedServices || {},
         origin: origin,
         host: host,
         path: pathname,
+        browser: dev.primaryTitle || dev.label,
         source: "vanilla-cookieconsent",
         version: "3.3.1",
         ts: ts
@@ -414,6 +469,7 @@
       acceptType: "necessary",
       acceptedCategories: ["necessary"],
       rejectedCategories: ["functionality", "analytics"],
+      acceptedServices: {},
       source: "vanilla-cookieconsent",
       version: 2,
       ts: new Date().toISOString()
@@ -424,7 +480,7 @@
 
     if (emitAudit) {
       var action = cur.acceptType === "all" ? "accept_all" : cur.acceptType === "necessary" ? "reject_all" : "custom";
-      recordConsentAudit(action, cur.acceptedCategories || ["necessary"], cur.rejectedCategories || []);
+      recordConsentAudit(action, cur.acceptedCategories || ["necessary"], cur.rejectedCategories || [], cur.acceptedServices || {});
     }
 
     try {
@@ -580,15 +636,41 @@
     };
   }
 
+  function injectCookiebotThemeCss() {
+    if (typeof document === "undefined" || !document.head || document.getElementById("cc-cookiebot-theme")) return;
+    var st = document.createElement("style");
+    st.id = "cc-cookiebot-theme";
+    st.textContent =
+      "#cc-main{--cc-modal-border-radius:16px;--cc-btn-border-radius:10px;--cc-font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;" +
+      "--cc-btn-primary-bg:#0284c7;--cc-btn-primary-hover-bg:#0369a1;--cc-btn-primary-color:#ffffff;" +
+      "--cc-toggle-on-bg:#0284c7;--cc-cookie-category-block-bg:#f8fafc;--cc-cookie-category-block-border:#e2e8f0;}" +
+      ".cc--darkmode #cc-main{--cc-bg:#0f172a;--cc-primary-color:#f8fafc;--cc-secondary-color:#cbd5e1;" +
+      "--cc-btn-primary-bg:#0284c7;--cc-btn-primary-hover-bg:#0ea5e9;--cc-btn-primary-color:#ffffff;" +
+      "--cc-btn-secondary-bg:#1e293b;--cc-btn-secondary-color:#e2e8f0;--cc-btn-secondary-hover-bg:#334155;" +
+      "--cc-separator-border-color:rgba(148,163,184,0.18);--cc-footer-bg:#0b1120;--cc-footer-border-color:rgba(148,163,184,0.16);" +
+      "--cc-cookie-category-block-bg:#162033;--cc-cookie-category-block-border:rgba(148,163,184,0.2);" +
+      "--cc-cookie-category-block-hover-bg:#1e293b;--cc-toggle-readonly-bg:#334155;--cc-toggle-readonly-knob-bg:#94a3b8;}" +
+      "#cc-main .cm{border:1px solid rgba(148,163,184,0.28);box-shadow:0 22px 55px rgba(2,6,23,0.35);}" +
+      "#cc-main .cm__title{font-size:1.08rem;font-weight:700;letter-spacing:-0.01em;}" +
+      "#cc-main .pm{border:1px solid rgba(148,163,184,0.25);box-shadow:0 28px 70px rgba(2,6,23,0.48);}" +
+      "#cc-main .pm__badge{background:rgba(2,132,199,0.14);color:#38bdf8;border:1px solid rgba(56,189,248,0.28);}" +
+      "#cc-main .pm__section-table{border:1px solid var(--cc-separator-border-color);border-radius:10px;}" +
+      "#cc-main .pm__table-head>tr{background:rgba(148,163,184,0.08);font-size:0.78rem;text-transform:uppercase;letter-spacing:0.03em;}";
+    document.head.appendChild(st);
+  }
+
   function initVanillaCookieConsent() {
     if (typeof window === "undefined" || !window.CookieConsent || window.__ccInitialized) return;
     window.__ccInitialized = true;
+
+    injectCookiebotThemeCss();
 
     if (isDarkModeActive()) {
       try { document.documentElement.classList.add("cc--darkmode"); } catch (e) {}
     }
 
     var inv = getCookieInventoryConfig();
+    var dev = detectDeviceInfo();
     var cookieDomain = "";
     try { cookieDomain = window.location.hostname || ""; } catch (e) {}
 
@@ -629,12 +711,31 @@
         },
         functionality: {
           enabled: false,
+          services: {
+            jobs_tracker: {
+              label: "Jobs Pipeline & Skill Filters (gj_pipeline, gj_user_skills, job_applications_v1)"
+            },
+            assistant_dict: {
+              label: "Learning Chatbot & Dictionary API (standalone_assistant_history_v1)"
+            },
+            media_embeds: {
+              label: "YouTube, Spotify & JioSaavn Player Queue (music_queue_v1, yt_panel_open)"
+            }
+          },
           autoClear: {
             cookies: [{ name: /^gj_(pipeline|user_skills)/ }]
           }
         },
         analytics: {
           enabled: false,
+          services: {
+            visit_metrics: {
+              label: "Page Visit Frequency & Dwell Time (gj_visit_analytics_v1)"
+            },
+            consent_origin: {
+              label: "Consent Origin & Browser Breakdown (consent_events DB)"
+            }
+          },
           autoClear: {
             cookies: [{ name: /^(_ga|_gid|analytics_lab)/ }]
           }
@@ -657,48 +758,49 @@
         translations: {
           en: {
             consentModal: {
-              title: "We respect your privacy & cookies",
-              description: "Essential cookies store your consent preference. Analytics telemetry and external widgets (Chatbot, Dictionary, YouTube/Media, saved jobs) remain off until you opt in.",
-              acceptAllBtn: "Accept all",
-              acceptNecessaryBtn: "Reject all",
-              showPreferencesBtn: "Manage preferences & cookies"
+              title: "This site uses cookies & local storage",
+              description: "We use strictly necessary storage to remember your choice, plus optional trackers for interactive tools (Jobs Tracker, Chatbot, Dictionary, YouTube) and anonymous sitemap analytics. Detected browser: <strong>" + escapeHtml(dev.primaryTitle || dev.label) + "</strong>.",
+              acceptAllBtn: "Allow all",
+              acceptNecessaryBtn: "Necessary only",
+              showPreferencesBtn: "Customize & view cookies",
+              footer: '<a href="javascript:void(0)" data-cc="show-preferencesModal">Cookie Declaration (' + (inv.necessary.length + inv.functionality.length + inv.analytics.length) + ' keys)</a><a href="https://colab.indevs.in/pages/docs.html#sitemap-analytics" target="_blank" rel="noopener">Privacy &amp; Sitemap Dashboard</a>'
             },
             preferencesModal: {
-              title: "Cookie & Storage Preferences",
-              acceptAllBtn: "Accept all",
-              acceptNecessaryBtn: "Reject all",
-              savePreferencesBtn: "Save preferences",
+              title: "Privacy & Cookie Declaration",
+              acceptAllBtn: "Allow all",
+              acceptNecessaryBtn: "Necessary only",
+              savePreferencesBtn: "Allow selection",
               closeIconLabel: "Close modal",
-              serviceCounterLabel: "Service|Services",
+              serviceCounterLabel: "Tracker|Trackers",
               sections: [
                 {
-                  title: "How this site uses cookies & storage",
-                  description: "Below is the full list of cookies and browser storage items across this portfolio, Colab Playground, and Jobs Engine. You can opt out of any non-essential category at any time."
+                  title: "Browser & Consent Overview",
+                  description: "Detected environment: <strong>" + escapeHtml(dev.label) + "</strong>. Inspect or opt out of individual tracker groups below. Necessary storage stays active only for your consent state and authenticated sessions."
                 },
                 {
-                  title: "Strictly Necessary Cookies & Storage <span class=\"pm__badge\">Always Enabled</span>",
-                  description: "Required to remember your consent status, prevent repeating intro preloaders, and authenticate private admin/stats logins.",
+                  title: "Strictly Necessary <span class=\"pm__badge\">Always Active</span>",
+                  description: "Required for saving your consent preferences, preventing repeated greeting preloaders, and authenticating private admin/stats logins.",
                   linkedCategory: "necessary",
                   cookieTable: {
-                    headers: { name: "Cookie / Key", domain: "Host", expiration: "Lifetime", description: "Purpose" },
+                    headers: { name: "Name", domain: "Provider", expiration: "Expiry", description: "Purpose" },
                     body: inv.necessary
                   }
                 },
                 {
-                  title: "Functionality, Interactive Widgets & Jobs Tracker",
-                  description: "Enables Chatbot history, Dictionary lookups, YouTube/JioSaavn player queues, saved job applications, and filter presets.",
+                  title: "Preferences, Widgets & Jobs Tracker",
+                  description: "Controls stateful tools on Portfolio, Colab Playground, and GoodJobs Engine. Leaving these off keeps browsing read-only unless you enable a widget later.",
                   linkedCategory: "functionality",
                   cookieTable: {
-                    headers: { name: "Cookie / Key", domain: "Host", expiration: "Lifetime", description: "Purpose" },
+                    headers: { name: "Name", domain: "Provider", expiration: "Expiry", description: "Purpose" },
                     body: inv.functionality
                   }
                 },
                 {
-                  title: "Analytics & Sitemap Consent Telemetry",
-                  description: "Measures which pages visitors view most often and logs consent origin. Rejecting this option strips session/IP identifiers.",
+                  title: "Analytics & Sitemap Telemetry",
+                  description: "Measures page visit frequency and logs consent origin in our DB. Rejecting Analytics keeps your IP and session IDs excluded.",
                   linkedCategory: "analytics",
                   cookieTable: {
-                    headers: { name: "Cookie / Key", domain: "Host", expiration: "Lifetime", description: "Purpose" },
+                    headers: { name: "Name", domain: "Provider", expiration: "Expiry", description: "Purpose" },
                     body: inv.analytics
                   }
                 }
@@ -955,3 +1057,4 @@
     window.GJConsent = gjCompat;
   }
 })();
+

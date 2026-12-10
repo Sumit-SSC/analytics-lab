@@ -528,20 +528,35 @@
 			function loadRemoteConsentSummary() {
 				var el = document.getElementById('sitemap-remote-consent');
 				if (!el) return;
-				fetch('https://events.colab.indevs.in/api/consent-stats?site=all', { credentials: 'omit' })
+				var fmtPairs = function (obj, fallback) {
+					var keys = Object.keys(obj || {});
+					if (!keys.length) return fallback;
+					return keys.map(function (k) { return escHtml(k) + ': ' + obj[k]; }).join(' | ');
+				};
+				fetch('https://typical-diana-mitsu96-df9a3fcc.koyeb.app/api/consent/stats', { credentials: 'omit' })
 					.then(function (r) { return r.ok ? r.json() : null; })
 					.then(function (d) {
-						if (!d || !d.ok) {
-							el.innerHTML = '<p class="text-gray-500 dark:text-gray-400">Live Cloudflare summary unavailable until updated Worker is deployed.</p>';
+						if (d && d.ok) {
+							el.innerHTML =
+								'<div><strong>Live Go DB Decisions:</strong> ' + Number(d.total_decisions || 0) + ' (Opt-In: ' + Number(d.accept_rate_pct || 0) + '%)</div>' +
+								'<div><strong>Allow All:</strong> ' + Number(d.accept_all || 0) + ' | <strong>Necessary Only:</strong> ' + Number(d.reject_all || 0) + ' | <strong>Custom:</strong> ' + Number(d.custom || 0) + '</div>' +
+								'<div><strong>Opted-Out Categories:</strong> ' + fmtPairs(d.opted_out_categories, 'None') + '</div>' +
+								'<div><strong>Browsers:</strong> ' + fmtPairs(d.by_browser, 'None yet') + '</div>' +
+								'<div><strong>Origins:</strong> ' + fmtPairs(d.by_origin, 'None yet') + '</div>';
 							return;
 						}
-						var optCats = Object.keys(d.optedOutByCategory || {}).map(function (k) {
-							return escHtml(k) + ': ' + d.optedOutByCategory[k];
-						}).join(' | ') || 'None recorded';
-						el.innerHTML =
-							'<div><strong>Total Decisions:</strong> ' + Number(d.totalDecisions || 0) + '</div>' +
-							'<div><strong>Accept All:</strong> ' + Number(d.acceptAll || 0) + ' | <strong>Reject All:</strong> ' + Number(d.rejectAll || 0) + ' | <strong>Custom:</strong> ' + Number(d.custom || 0) + '</div>' +
-							'<div><strong>Most Opted-Out Categories:</strong> ' + optCats + '</div>';
+						return fetch('https://events.colab.indevs.in/api/consent-stats?site=all', { credentials: 'omit' })
+							.then(function (r) { return r.ok ? r.json() : null; })
+							.then(function (cf) {
+								if (!cf || !cf.ok) {
+									el.innerHTML = '<p class="text-gray-500 dark:text-gray-400">Live Cloudflare summary unavailable until updated Worker is deployed.</p>';
+									return;
+								}
+								el.innerHTML =
+									'<div><strong>Total Decisions:</strong> ' + Number(cf.totalDecisions || 0) + '</div>' +
+									'<div><strong>Accept All:</strong> ' + Number(cf.acceptAll || 0) + ' | <strong>Reject All:</strong> ' + Number(cf.rejectAll || 0) + ' | <strong>Custom:</strong> ' + Number(cf.custom || 0) + '</div>' +
+									'<div><strong>Most Opted-Out Categories:</strong> ' + fmtPairs(cf.optedOutByCategory, 'None recorded') + '</div>';
+							});
 					})
 					.catch(function () {
 						el.innerHTML = '<p class="text-gray-500 dark:text-gray-400">Live summary endpoint offline or blocked.</p>';
