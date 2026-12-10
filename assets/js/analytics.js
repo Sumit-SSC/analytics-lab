@@ -84,6 +84,9 @@
   }
 
   function hasAnalyticsConsent() {
+    if (typeof window !== "undefined" && window.SiteConsent && window.SiteConsent.__isCookieConsentManager) {
+      return !!window.SiteConsent.hasAnalytics();
+    }
     var c = readConsent();
     return !!(c && c.analytics === true);
   }
@@ -110,6 +113,7 @@
 
   function ensureConsentUI() {
     if (typeof document === "undefined" || !document.body) return;
+    if (typeof window !== "undefined" && window.SiteConsent && window.SiteConsent.__isCookieConsentManager) return;
     if (!isBrowserStorageWorking()) {
       showBlockedCookiesModal();
       return;
@@ -297,25 +301,38 @@
     });
   }
 
-  window.SiteConsent = {
-    get: readConsent,
-    hasAnalytics: hasAnalyticsConsent,
-    hasMedia: function () {
-      var c = readConsent();
-      return !!(c && c.media === true);
-    },
-    set: saveConsent,
-    open: function () {
-      ensureConsentUI();
-      var b = document.getElementById("gdpr-consent-banner");
-      var p = document.getElementById("gdpr-consent-pill");
-      if (b) b.style.display = "block";
-      if (p) p.style.display = "none";
-    },
-    showBlockedHelp: showBlockedCookiesModal,
-    isStorageAvailable: isBrowserStorageWorking,
-    requireConsent: showFeatureConsentPrompt
-  };
+  if (typeof window === "undefined" || !window.SiteConsent || !window.SiteConsent.__isCookieConsentManager) {
+    window.SiteConsent = {
+      get: readConsent,
+      hasAnalytics: hasAnalyticsConsent,
+      hasMedia: function () {
+        var c = readConsent();
+        return !!(c && c.media === true);
+      },
+      set: saveConsent,
+      open: function () {
+        ensureConsentUI();
+        var b = document.getElementById("gdpr-consent-banner");
+        var p = document.getElementById("gdpr-consent-pill");
+        if (b) b.style.display = "block";
+        if (p) p.style.display = "none";
+      },
+      showBlockedHelp: showBlockedCookiesModal,
+      isStorageAvailable: isBrowserStorageWorking,
+      requireConsent: showFeatureConsentPrompt
+    };
+  }
+
+  if (typeof window !== "undefined" && window.addEventListener) {
+    window.addEventListener("gj:consent-changed", function (ev) {
+      var detail = ev && ev.detail;
+      if (detail && detail.analytics && pendingInitOptions && !initialized) {
+        startAnalyticsNow(pendingInitOptions);
+      } else if (detail && !detail.analytics) {
+        clearVisitAnalyticsIfRevoked();
+      }
+    });
+  }
 
   if (typeof document !== "undefined") {
     if (document.readyState === "loading") {

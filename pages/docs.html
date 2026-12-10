@@ -211,6 +211,29 @@
 				</div>
 			</div>
 
+			<div class="grid md:grid-cols-2 gap-4 mb-4">
+				<div class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
+					<h3 class="text-sm font-semibold text-gray-800 dark:text-gray-100 mb-2">Consent Decisions &amp; Category Opt-Outs</h3>
+					<div id="sitemap-consent-audit" class="text-xs text-gray-600 dark:text-gray-300 space-y-1.5">
+						<p class="text-gray-500 dark:text-gray-400">Loading consent decisions...</p>
+					</div>
+				</div>
+				<div class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
+					<h3 class="text-sm font-semibold text-gray-800 dark:text-gray-100 mb-2">Site-Wide Opt-In / Opt-Out Telemetry</h3>
+					<div id="sitemap-remote-consent" class="text-xs text-gray-600 dark:text-gray-300 space-y-1.5">
+						<p class="text-gray-500 dark:text-gray-400">Querying aggregate summary...</p>
+					</div>
+				</div>
+			</div>
+
+			<div class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4 mb-4">
+				<div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+					<h3 class="text-sm font-semibold text-gray-800 dark:text-gray-100">Disclosed Cookies &amp; Browser Storage Inventory</h3>
+					<button type="button" id="sitemap-test-blocked" class="text-[11px] font-medium px-2 py-0.5 rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:text-primary">Preview Device Cookie Help</button>
+				</div>
+				<div id="sitemap-cookie-inventory" class="overflow-x-auto text-xs text-gray-600 dark:text-gray-300"></div>
+			</div>
+
 			<div class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4 mb-4">
 				<div class="flex flex-wrap items-center justify-between gap-2 mb-3">
 					<h3 class="text-sm font-semibold text-gray-800 dark:text-gray-100">Most Visited Pages (This Browser Session History)</h3>
@@ -327,6 +350,7 @@
 	<script src="../assets/js/nav-mobile.js" defer></script>
 	<script src="../assets/js/color-theme.js" defer></script>
 	<script src="../assets/js/theme.js" defer></script>
+	<script src="../assets/js/consent.js"></script>
 	<script src="../assets/js/analytics.js" defer></script>
 	<script>
 		(function () {
@@ -352,6 +376,7 @@
 				var pagesEl = document.getElementById('sitemap-top-pages');
 				var refsEl = document.getElementById('sitemap-referrers-list');
 				var totalEl = document.getElementById('sitemap-total-visits');
+				renderAuditAndInventory(window.SiteConsent);
 				if (!consentEl || !pagesEl || !refsEl) return;
 
 				var sc = window.SiteConsent;
@@ -434,10 +459,94 @@
 					});
 				}
 				renderSitemapAnalytics();
+				loadRemoteConsentSummary();
 				window.addEventListener('gj:consent-changed', function () {
-					setTimeout(renderSitemapAnalytics, 50);
+					setTimeout(function () {
+						renderSitemapAnalytics();
+						loadRemoteConsentSummary();
+					}, 80);
 				});
 			});
+
+			function renderAuditAndInventory(sc) {
+				var auditEl = document.getElementById('sitemap-consent-audit');
+				var invEl = document.getElementById('sitemap-cookie-inventory');
+				if (auditEl && sc && sc.getAuditLog) {
+					var logs = sc.getAuditLog();
+					if (!logs.length) {
+						auditEl.innerHTML = '<p class="text-gray-500 dark:text-gray-400">No consent changes saved in this browser yet.</p>';
+					} else {
+						var acceptCount = logs.filter(function (l) { return l.action === 'accept_all'; }).length;
+						var rejectCount = logs.filter(function (l) { return l.action === 'reject_all'; }).length;
+						var customCount = logs.length - acceptCount - rejectCount;
+						var optOutTotals = {};
+						logs.forEach(function (l) {
+							(l.rejectedCategories || []).forEach(function (cat) {
+								optOutTotals[cat] = (optOutTotals[cat] || 0) + 1;
+							});
+						});
+						var optOutText = Object.keys(optOutTotals).map(function (c) {
+							return escHtml(c) + ': ' + optOutTotals[c];
+						}).join(' | ') || 'None';
+						var recentHtml = logs.slice(0, 5).map(function (l) {
+							var rej = (l.rejectedCategories && l.rejectedCategories.length) ? ' (opted out: ' + l.rejectedCategories.join(', ') + ')' : '';
+							return '<div class="border-t border-gray-200 dark:border-gray-700 pt-1 mt-1">' +
+								'<strong>' + escHtml(l.action) + '</strong>' + escHtml(rej) + ' | <span class="text-gray-400">' + escHtml(l.path || '/') + '</span>' +
+								'</div>';
+						}).join('');
+						auditEl.innerHTML =
+							'<div><strong>Totals (this browser):</strong> Accept All: ' + acceptCount + ' | Reject All: ' + rejectCount + ' | Custom: ' + customCount + '</div>' +
+							'<div><strong>Opted-Out Categories:</strong> ' + optOutText + '</div>' + recentHtml;
+					}
+				}
+				if (invEl && sc && sc.getCookieInventory) {
+					var inv = sc.getCookieInventory();
+					var rows = [];
+					['necessary', 'functionality', 'analytics'].forEach(function (cat) {
+						(inv[cat] || []).forEach(function (item) {
+							rows.push(
+								'<tr class="border-t border-gray-200 dark:border-gray-700">' +
+									'<td class="py-1.5 pr-3 font-mono font-semibold text-gray-800 dark:text-gray-200">' + escHtml(item.name) + '</td>' +
+									'<td class="py-1.5 pr-3 capitalize">' + escHtml(cat) + '</td>' +
+									'<td class="py-1.5 pr-3">' + escHtml(item.expiration) + '</td>' +
+									'<td class="py-1.5">' + escHtml(item.description) + '</td>' +
+								'</tr>'
+							);
+						});
+					});
+					invEl.innerHTML = '<table class="w-full text-left border-collapse"><thead><tr class="text-gray-500 dark:text-gray-400"><th class="pb-1.5 pr-3">Key / Cookie</th><th class="pb-1.5 pr-3">Category</th><th class="pb-1.5 pr-3">Lifetime</th><th class="pb-1.5">Purpose</th></tr></thead><tbody>' + rows.join('') + '</tbody></table>';
+				}
+				var testBlockedBtn = document.getElementById('sitemap-test-blocked');
+				if (testBlockedBtn && !testBlockedBtn.__bound) {
+					testBlockedBtn.__bound = true;
+					testBlockedBtn.addEventListener('click', function () {
+						if (sc && sc.showBlockedHelp) sc.showBlockedHelp('Sitemap & Preferences Preview');
+					});
+				}
+			}
+
+			function loadRemoteConsentSummary() {
+				var el = document.getElementById('sitemap-remote-consent');
+				if (!el) return;
+				fetch('https://events.colab.indevs.in/api/consent-stats?site=all', { credentials: 'omit' })
+					.then(function (r) { return r.ok ? r.json() : null; })
+					.then(function (d) {
+						if (!d || !d.ok) {
+							el.innerHTML = '<p class="text-gray-500 dark:text-gray-400">Live Cloudflare summary unavailable until updated Worker is deployed.</p>';
+							return;
+						}
+						var optCats = Object.keys(d.optedOutByCategory || {}).map(function (k) {
+							return escHtml(k) + ': ' + d.optedOutByCategory[k];
+						}).join(' | ') || 'None recorded';
+						el.innerHTML =
+							'<div><strong>Total Decisions:</strong> ' + Number(d.totalDecisions || 0) + '</div>' +
+							'<div><strong>Accept All:</strong> ' + Number(d.acceptAll || 0) + ' | <strong>Reject All:</strong> ' + Number(d.rejectAll || 0) + ' | <strong>Custom:</strong> ' + Number(d.custom || 0) + '</div>' +
+							'<div><strong>Most Opted-Out Categories:</strong> ' + optCats + '</div>';
+					})
+					.catch(function () {
+						el.innerHTML = '<p class="text-gray-500 dark:text-gray-400">Live summary endpoint offline or blocked.</p>';
+					});
+			}
 		})();
 	</script>
 	<script src="../assets/js/lazy-panels.js" defer></script>
