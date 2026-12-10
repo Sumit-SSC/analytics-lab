@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>404 · Colab Lab Index | Analytics &amp; Jobs Workspace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f9fafb; --surface: #ffffff; --surface-muted: #f3f4f6;
+      --border: rgba(17, 24, 39, 0.10); --text: #111827; --muted: #6b7280;
+      --accent: #2563eb; --accent-soft: rgba(37, 99, 235, 0.09);
+      --warn: #d97706; --warn-soft: rgba(217, 119, 6, 0.12);
+      --ok: #059669; --ok-soft: rgba(5, 150, 105, 0.12);
+      --header-bg: rgba(255, 255, 255, 0.86);
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'Fira Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    html[data-idx-theme="noir"] {
+      --bg: #0e0e0d; --surface: #161513; --surface-muted: #201e1b;
+      --border: #2e2a26; --text: #f5f2ea; --muted: #b8afa4;
+      --accent: #e8a13a; --accent-soft: rgba(232, 161, 58, 0.14);
+      --warn: #e8a13a; --warn-soft: rgba(232, 161, 58, 0.14);
+      --ok: #9baa82; --ok-soft: rgba(155, 170, 130, 0.16);
+      --header-bg: rgba(14, 14, 13, 0.88);
+    }
+    html[data-idx-theme="dark"] {
+      --bg: #111827; --surface: #1f2937; --surface-muted: #18212f;
+      --border: rgba(156, 163, 175, 0.22); --text: #f9fafb; --muted: #9ca3af;
+      --accent: #60a5fa; --accent-soft: rgba(96, 165, 250, 0.14);
+      --warn: #fbbf24; --warn-soft: rgba(251, 191, 36, 0.14);
+      --ok: #34d399; --ok-soft: rgba(52, 211, 153, 0.14);
+      --header-bg: rgba(17, 24, 39, 0.86);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font-family: var(--font-sans); }
+    a { color: inherit; text-decoration: none; }
+    .topbar { position: sticky; top: 0; z-index: 40; border-bottom: 1px solid var(--border); background: var(--header-bg); backdrop-filter: blur(12px); }
+    .topbar-inner { max-width: 980px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 0.94rem; }
+    .brand-icon { width: 28px; height: 28px; border-radius: 7px; background: var(--accent-soft); border: 1px solid var(--border); display: grid; place-items: center; font-family: var(--font-mono); font-size: 0.78rem; color: var(--accent); font-weight: 700; }
+    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-primary { background: var(--accent); color: #fff; border-color: transparent; }
+    html[data-idx-theme="noir"] .btn-primary { color: #161310; }
+    .main { max-width: 980px; width: 100%; margin: 26px auto 40px; padding: 0 16px; flex: 1; display: flex; flex-direction: column; gap: 16px; }
+    .crumb { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); }
+    .pill { padding: 3px 10px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); border: 1px solid var(--border); font-size: 0.74rem; font-weight: 700; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    .notice { padding: 22px 24px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .notice h1 { font-size: 1.4rem; margin: 6px 0; letter-spacing: -0.02em; }
+    .notice p { color: var(--muted); font-size: 0.9rem; max-width: 640px; line-height: 1.55; }
+    .dir-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    .dir-table th { text-align: left; padding: 10px 16px; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); border-bottom: 1px solid var(--border); background: var(--surface-muted); }
+    .dir-table td { padding: 11px 16px; border-bottom: 1px solid var(--border); }
+    .dir-table tbody tr:last-child td { border-bottom: none; }
+    .dir-table tbody tr:hover { background: var(--surface-muted); }
+    .mono { font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="/pages/jobs.html" class="brand"><span class="brand-icon">/lab</span><span>Colab Analytics &amp; Jobs Lab</span></a>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button id="themeBtn" type="button" class="btn">Theme</button>
+        <a href="/pages/jobs.html" class="btn btn-primary">Open Job Finder</a>
+      </div>
+    </div>
+  </header>
+  <main class="main">
+    <div class="crumb">
+      <span><a href="/">colab.indevs.in</a> <span id="reqPath">/404</span></span>
+      <span class="pill">● HTTP 404 · ROUTE NOT FOUND</span>
+    </div>
+    <section class="card">
+      <div class="notice">
+        <div>
+          <span class="mono" style="padding:3px 8px;border-radius:6px;background:var(--surface-muted);border:1px solid var(--border);">ANALYTICS_LAB_INDEX</span>
+          <h1>Requested route was moved or does not exist.</h1>
+          <p>Jump straight to the active Data Jobs Search tool, Telemetry Docs, Portfolio Homepage, or GoodJobs microservice hubs below.</p>
+        </div>
+        <a href="https://sumit.indevs.in/pages/homepage.html" class="btn">Portfolio Home ↗</a>
+      </div>
+    </section>
+    <section class="card">
+      <table class="dir-table">
+        <thead><tr><th>Workspace / Destination</th><th>Path</th><th style="text-align:right;">Open</th></tr></thead>
+        <tbody>
+          <tr><td><strong>💼 Job Search &amp; Data Board</strong></td><td class="mono">/pages/jobs.html</td><td style="text-align:right;"><a class="btn" href="/pages/jobs.html">Open →</a></td></tr>
+          <tr><td><strong>📊 Analytics Lab Docs &amp; Sitemap</strong></td><td class="mono">/pages/docs.html</td><td style="text-align:right;"><a class="btn" href="/pages/docs.html">Open →</a></td></tr>
+          <tr><td><strong>🏠 Lab Home</strong></td><td class="mono">/index.html</td><td style="text-align:right;"><a class="btn" href="/index.html">Open →</a></td></tr>
+          <tr><td><strong>▲ TG Jobs Engine (Vercel Edge Hub)</strong></td><td class="mono">tg-jobs-engine.vercel.app</td><td style="text-align:right;"><a class="btn" href="https://tg-jobs-engine.vercel.app" target="_blank" rel="noopener noreferrer">Open ↗</a></td></tr>
+          <tr><td><strong>🐹 TG Jobs Engine (Koyeb Master)</strong></td><td class="mono">typical-diana-mitsu96-df9a3fcc.koyeb.app</td><td style="text-align:right;"><a class="btn" href="https://typical-diana-mitsu96-df9a3fcc.koyeb.app" target="_blank" rel="noopener noreferrer">Open ↗</a></td></tr>
+          <tr><td><strong>⚡ TG Jobs Engine (Render Generator)</strong></td><td class="mono">tg-jobs-engine.onrender.com</td><td style="text-align:right;"><a class="btn" href="https://tg-jobs-engine.onrender.com" target="_blank" rel="noopener noreferrer">Open ↗</a></td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+  <script>
+    (function () {
+      document.getElementById('reqPath').textContent = window.location.pathname;
+      const THEMES = ['light', 'dark', 'noir'];
+      const LABELS = { light: 'Light', dark: 'Dark', noir: 'PhonoFilm Noir' };
+      let idx = 2;
+      try { const s = localStorage.getItem('idx_theme_v1'); if (s && THEMES.includes(s)) idx = THEMES.indexOf(s); } catch (e) {}
+      function apply(t) {
+        document.documentElement.setAttribute('data-idx-theme', t);
+        document.getElementById('themeBtn').textContent = 'Theme: ' + LABELS[t];
+        try { localStorage.setItem('idx_theme_v1', t); } catch (e) {}
+      }
+      apply(THEMES[idx]);
+      document.getElementById('themeBtn').addEventListener('click', function () {
+        idx = (idx + 1) % THEMES.length;
+        apply(THEMES[idx]);
+      });
+    })();
+  </script>
+</body>
+</html>
