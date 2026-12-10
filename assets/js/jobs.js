@@ -77,8 +77,10 @@
 		{ id: 'hirist', name: 'Hirist', default: false, aliases: ['hirist'] },
 		{ id: 'arbeitnow', name: 'Arbeitnow', default: true, aliases: ['arbeitnow'] },
 		{ id: 'jobicy', name: 'Jobicy', default: true, aliases: ['jobicy'] },
-		{ id: 'workingnomads', name: 'Working Nomads', default: true, aliases: ['workingnomads'] },
-		{ id: 'hn_jobs', name: 'HN Jobs (hnrss)', default: false, aliases: ['hn_jobs', 'hnrss_jobs'] },
+		{ id: 'workingnomads', name: 'Working Nomads', default: true, aliases: ['workingnomads', 'working nomads', 'working nomads (json)'] },
+		{ id: 'realworkfromanywhere', name: 'RealWorkFromAnywhere', default: true, aliases: ['realworkfromanywhere', 'realwork'] },
+		{ id: 'landingjobs', name: 'Landing.jobs', default: true, aliases: ['landing.jobs', 'landingjobs', 'landing.jobs (api)'] },
+		{ id: 'hn_jobs', name: 'HN Who Is Hiring', default: true, aliases: ['hn_jobs', 'hnrss_jobs', 'hnjobs', 'hn who is hiring (algolia)', 'hn jobs (hnrss)'] },
 		{ id: 'naukri', name: 'Naukri', default: false, aliases: ['naukri'] },
 		{ id: 'foundit', name: 'Foundit', default: false, aliases: ['foundit'] },
 		{ id: 'himalayas', name: 'Himalayas', default: false, aliases: ['himalayas'] },
@@ -2078,6 +2080,8 @@
 
 		var remotiveUrl = 'https://remotive.com/api/remote-jobs?search=' + encodeURIComponent(q);
 		var arbeitnowUrl = 'https://www.arbeitnow.com/api/job-board-api';
+		var workingNomadsUrl = 'https://www.workingnomads.com/api/exposed_jobs/';
+		var hnStoryUrl = 'https://hn.algolia.com/api/v1/search_by_date?tags=story,author_whoishiring&hitsPerPage=3';
 
 		var remotiveReq = fetchWithTimeout(remotiveUrl, {}, 12000)
 			.then(function (r) { return r.ok ? r.json() : null; })
@@ -2135,8 +2139,72 @@
 			})
 			.catch(function () { return []; });
 
-		return Promise.all([remotiveReq, arbeitnowReq]).then(function (res) {
-			var merged = (res[0] || []).concat(res[1] || []);
+		var workingNomadsReq = fetchWithTimeout(workingNomadsUrl, {}, 12000)
+			.then(function (r) { return r.ok ? r.json() : null; })
+			.then(function (items) {
+				var out = [];
+				var list = Array.isArray(items) ? items : [];
+				for (var i = 0; i < list.length; i++) {
+					var j = list[i] || {};
+					var posted = parseDateSafe(j.pub_date);
+					if (posted && posted.getTime() < cutoffMs) continue;
+					var hay = [j.title, j.company_name, j.category_name, j.tags, j.description].join(' ');
+					if (!containsQuery(hay)) continue;
+					if (!containsLocation(j.location)) continue;
+					out.push({
+						id: 'free_wn_' + i,
+						title: j.title || 'Untitled role',
+						company: j.company_name || 'Working Nomads',
+						location: j.location || 'Remote',
+						url: j.url || '',
+						date: posted ? posted.toISOString() : null,
+						description: j.description || '',
+						source: 'workingnomads',
+						tags: j.tags ? String(j.tags).split(',').map(function (t) { return t.trim(); }).filter(Boolean) : ['workingnomads']
+					});
+				}
+				return out;
+			})
+			.catch(function () { return []; });
+
+		var hnReq = fetchWithTimeout(hnStoryUrl, {}, 10000)
+			.then(function (r) { return r.ok ? r.json() : null; })
+			.then(function (st) {
+				var hits = st && Array.isArray(st.hits) ? st.hits : [];
+				var hiring = hits.find(function (h) { return h && h.title && String(h.title).toLowerCase().indexOf('who is hiring') !== -1; });
+				if (!hiring || !hiring.objectID) return [];
+				var sid = String(hiring.objectID);
+				var cmUrl = 'https://hn.algolia.com/api/v1/search_by_date?tags=comment,story_' + encodeURIComponent(sid) + '&query=' + encodeURIComponent(q || 'data') + '&hitsPerPage=25';
+				return fetchWithTimeout(cmUrl, {}, 10000)
+					.then(function (r2) { return r2.ok ? r2.json() : null; })
+					.then(function (cm) {
+						var out = [];
+						var chits = cm && Array.isArray(cm.hits) ? cm.hits : [];
+						for (var i = 0; i < chits.length; i++) {
+							var c = chits[i] || {};
+							if (String(c.parent_id) !== sid || !c.comment_text) continue;
+							var plain = cleanText(c.comment_text);
+							if (!plain || /^(seeking work|for hire|wants work)/i.test(plain)) continue;
+							if (!containsLocation(plain)) continue;
+							out.push({
+								id: 'free_hn_' + c.objectID,
+								title: plain.slice(0, 88),
+								company: 'HN Who Is Hiring',
+								location: 'Remote / Global',
+								url: 'https://news.ycombinator.com/item?id=' + c.objectID,
+								date: c.created_at || null,
+								description: plain,
+								source: 'hn_jobs',
+								tags: ['hn', 'hiring']
+							});
+						}
+						return out;
+					});
+			})
+			.catch(function () { return []; });
+
+		return Promise.all([remotiveReq, arbeitnowReq, workingNomadsReq, hnReq]).then(function (res) {
+			var merged = (res[0] || []).concat(res[1] || []).concat(res[2] || []).concat(res[3] || []);
 			if (!merged.length) return false;
 			merged.sort(function (a, b) {
 				var da = a.date ? new Date(a.date).getTime() : 0;
